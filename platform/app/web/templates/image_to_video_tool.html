@@ -1,0 +1,214 @@
+{% extends "app_shell.html" %}
+{% block title %}Image to Video — {{ brand_name }}{% endblock %}
+{% block page_title %}Image to Video{% endblock %}
+{% block page_subtitle %}<p class="page-lead">Upload an image and describe the motion to generate a short video.</p>{% endblock %}
+{% block content %}
+{% if not user %}
+<section class="auth-card">
+  <p><a href="/login">Login</a> or <a href="/register">Sign up</a> to use this tool.</p>
+</section>
+{% else %}
+<div class="image-video-layout">
+  <section class="card image-video-form">
+    <form id="image-video-form">
+      <div class="field-label">Image</div>
+      <div class="upload-dropzone" id="upload-dropzone">
+        <input type="file" id="image-input" name="image" accept="image/jpeg,image/png,image/webp" required hidden>
+        <div class="upload-empty" id="upload-empty">
+          <div class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="5" width="18" height="14" rx="2"/>
+              <circle cx="8.5" cy="10.5" r="1.5"/>
+              <path d="M21 15l-5-5L5 21"/>
+            </svg>
+          </div>
+          <p class="upload-title">Drop your image here</p>
+          <p class="upload-subtitle">or <span class="upload-link">browse files</span></p>
+          <p class="upload-hint">JPG, PNG, WEBP · max 10 MB</p>
+        </div>
+        <div class="upload-preview hidden" id="upload-preview">
+          <img id="upload-preview-img" alt="Selected image preview">
+          <div class="upload-preview-meta">
+            <span id="upload-filename" class="upload-filename"></span>
+            <button type="button" class="btn ghost btn-sm" id="upload-remove">Remove</button>
+          </div>
+        </div>
+      </div>
+
+      <label>Motion prompt
+        <textarea name="prompt" rows="4" placeholder="Camera slowly zooms in while clouds move across the sky..." required minlength="5"></textarea>
+      </label>
+      <button class="btn primary full" type="submit">Generate video ({{ image_to_video_credits }} credits)</button>
+    </form>
+    <p class="muted">Credits remaining: <strong id="credits-left">{{ subscription.credits_remaining }}</strong></p>
+    <p class="muted modal-hint">
+      <strong>Demo mode (no API key):</strong> only creates a slow zoom on your image. The prompt is ignored.
+      For real motion like “boy dancing”, add <code>REPLICATE_API_TOKEN</code> in <code>.env</code>.
+    </p>
+    <p id="image-video-error" class="error hidden"></p>
+  </section>
+
+  <section class="card image-video-output" id="result-card">
+    <h2>Output</h2>
+    <div class="output-empty" id="output-empty">
+      <div class="output-placeholder">
+        <div class="upload-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="5" width="14" height="12" rx="2"/>
+            <path d="M17 9l4-2.5v11L17 15V9z"/>
+          </svg>
+        </div>
+        <p class="upload-title">Your video will appear here</p>
+        <p class="upload-hint">Upload an image and generate to preview the result.</p>
+        <p class="upload-hint output-demo-note">Demo mode: zoom only. AI motion needs Replicate API key.</p>
+      </div>
+    </div>
+    <div class="output-result hidden" id="output-result">
+      <p class="muted" id="result-meta"></p>
+      <video id="result-video" class="video-player" controls playsinline></video>
+      <a id="download-link" class="btn secondary full" download="generated-video.mp4" style="margin-top: 1rem;">Download MP4</a>
+    </div>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if user %}
+<script>
+const dropzone = document.getElementById('upload-dropzone');
+const fileInput = document.getElementById('image-input');
+const uploadEmpty = document.getElementById('upload-empty');
+const uploadPreview = document.getElementById('upload-preview');
+const previewImg = document.getElementById('upload-preview-img');
+const filenameEl = document.getElementById('upload-filename');
+const removeBtn = document.getElementById('upload-remove');
+let previewUrl = null;
+
+function setSelectedFile(file) {
+  if (!file) return;
+  const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+  if (!allowed.includes(file.type)) {
+    showUploadError('Please upload a JPG, PNG, or WEBP image.');
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    showUploadError('Image must be 10 MB or smaller.');
+    return;
+  }
+
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = URL.createObjectURL(file);
+  previewImg.src = previewUrl;
+  filenameEl.textContent = file.name;
+  uploadEmpty.classList.add('hidden');
+  uploadPreview.classList.remove('hidden');
+  dropzone.classList.add('has-file');
+}
+
+function clearSelectedFile() {
+  fileInput.value = '';
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+  previewImg.removeAttribute('src');
+  filenameEl.textContent = '';
+  uploadPreview.classList.add('hidden');
+  uploadEmpty.classList.remove('hidden');
+  dropzone.classList.remove('has-file');
+}
+
+function showUploadError(message) {
+  const err = document.getElementById('image-video-error');
+  err.textContent = message;
+  err.classList.remove('hidden');
+}
+
+dropzone.addEventListener('click', (e) => {
+  if (e.target.closest('#upload-remove')) return;
+  fileInput.click();
+});
+
+dropzone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropzone.classList.add('dragover');
+});
+
+dropzone.addEventListener('dragleave', () => {
+  dropzone.classList.remove('dragover');
+});
+
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropzone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  const dataTransfer = new DataTransfer();
+  dataTransfer.items.add(file);
+  fileInput.files = dataTransfer.files;
+  setSelectedFile(file);
+});
+
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files[0];
+  if (file) setSelectedFile(file);
+});
+
+removeBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  clearSelectedFile();
+});
+
+document.getElementById('image-video-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const err = document.getElementById('image-video-error');
+  err.classList.add('hidden');
+
+  const image = form.image.files[0];
+  const prompt = form.prompt.value.trim();
+  if (!image) {
+    err.textContent = 'Please choose an image.';
+    err.classList.remove('hidden');
+    return;
+  }
+
+  const body = new FormData();
+  body.append('image', image);
+  body.append('prompt', prompt);
+
+  const btn = form.querySelector('button');
+  btn.disabled = true;
+  btn.textContent = 'Generating… this may take a minute';
+
+  const res = await fetch('/api/ai/image-to-video', {
+    method: 'POST',
+    credentials: 'same-origin',
+    body,
+  });
+  const data = await res.json();
+  btn.disabled = false;
+  btn.textContent = 'Generate video ({{ image_to_video_credits }} credits)';
+
+  if (!res.ok) {
+    err.textContent = data.detail || 'Request failed';
+    err.classList.remove('hidden');
+    return;
+  }
+
+  document.getElementById('output-empty').classList.add('hidden');
+  document.getElementById('output-result').classList.remove('hidden');
+  document.getElementById('result-meta').textContent =
+    `${data.duration_secs}s · ${data.method}`;
+  document.getElementById('credits-left').textContent = data.subscription.credits_remaining;
+
+  const video = document.getElementById('result-video');
+  video.src = data.video_url;
+  video.load();
+
+  const download = document.getElementById('download-link');
+  download.href = data.video_url;
+});
+</script>
+{% endif %}
+{% endblock %}

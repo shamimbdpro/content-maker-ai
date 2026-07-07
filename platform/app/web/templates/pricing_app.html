@@ -1,0 +1,52 @@
+{% extends "app_shell.html" %}
+{% block title %}Subscription — {{ brand_name }}{% endblock %}
+{% block page_title %}Subscription{% endblock %}
+{% block page_subtitle %}<p class="page-lead">Choose a plan and manage your AI credits.</p>{% endblock %}
+{% block content %}
+<section class="grid three">
+  {% for plan in plans %}
+  <article class="card plan {% if subscription and subscription.plan_id == plan.id %}active-plan{% endif %}">
+    <h2>{{ plan.name }}</h2>
+    <p class="price">{{ plan.price_label }}</p>
+    <ul>
+      {% for feature in plan.features %}
+      <li>{{ feature }}</li>
+      {% endfor %}
+    </ul>
+    {% if plan.id == 'free' %}
+      <button class="btn secondary full" disabled>Current free tier</button>
+    {% else %}
+      <button class="btn primary full" onclick="subscribe('{{ plan.id }}')">
+        {% if subscription and subscription.plan_id == plan.id %}Current plan{% else %}Subscribe{% endif %}
+      </button>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+<p id="pricing-msg" class="info hidden"></p>
+{% endblock %}
+{% block scripts %}
+<script>
+async function subscribe(planId) {
+  const res = await fetch('/api/billing/checkout', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({plan_id: planId})
+  });
+  const data = await res.json();
+  const msg = document.getElementById('pricing-msg');
+  if (!res.ok) {
+    msg.textContent = data.detail || 'Checkout failed';
+    msg.classList.remove('hidden');
+    return;
+  }
+  if (data.checkout_url) location.href = data.checkout_url;
+  else if (data.redirect_url) location.href = data.redirect_url;
+  else {
+    msg.textContent = data.message || 'Subscription updated';
+    msg.classList.remove('hidden');
+    setTimeout(() => location.href = '/dashboard', 1200);
+  }
+}
+</script>
+{% endblock %}

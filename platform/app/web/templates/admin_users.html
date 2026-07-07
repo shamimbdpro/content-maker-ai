@@ -1,0 +1,140 @@
+{% extends "app_shell.html" %}
+{% block title %}Users — Admin — {{ brand_name }}{% endblock %}
+{% block page_title %}Users{% endblock %}
+{% block page_subtitle %}<p class="page-lead">View and manage all customer accounts.</p>{% endblock %}
+{% block content %}
+<section class="card">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Role</th>
+        <th>Status</th>
+        <th>Subscription</th>
+        <th>Plan</th>
+        <th>Credits</th>
+        <th>Joined</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in admin_users %}
+      <tr>
+        <td>{{ u.full_name }}</td>
+        <td>{{ u.email }}</td>
+        <td>
+          <span class="status-badge {% if u.role.id == 1 %}badge-admin{% else %}badge-user{% endif %}">
+            {{ u.role.name }}
+          </span>
+        </td>
+        <td>
+          <span class="status-badge {% if u.is_active %}badge-active{% else %}badge-inactive{% endif %}">
+            {% if u.is_active %}active{% else %}inactive{% endif %}
+          </span>
+        </td>
+        <td>
+          {% if u.subscription_required %}
+          <span class="status-badge badge-plan">Required</span>
+          {% else %}
+          <span class="status-badge badge-admin">Waived</span>
+          {% endif %}
+        </td>
+        <td>{{ u.subscription.plan_name if u.subscription else '—' }}</td>
+        <td>
+          {% if u.subscription and u.subscription.is_unlimited %}
+          Unlimited
+          {% elif u.subscription %}
+          {{ u.subscription.credits_remaining }}/{{ u.subscription.monthly_credits }}
+          {% else %}—{% endif %}
+        </td>
+        <td>{{ u.created_at[:10] }}</td>
+        <td><button type="button" class="btn secondary btn-sm" onclick="openModal({{ u.id }})">Edit</button></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9">No users yet</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<div id="edit-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="row-between">
+      <h2>Edit user</h2>
+      <button type="button" class="btn ghost btn-sm" onclick="closeModal()">Close</button>
+    </div>
+    <p class="muted" id="edit-email"></p>
+    <form id="edit-form">
+      <input type="hidden" id="edit-user-id">
+      <label>Full name
+        <input type="text" id="edit-full-name" required>
+      </label>
+      <label>Role
+        <select id="edit-role-id">
+          {% for role in admin_roles %}
+          <option value="{{ role.id }}">{{ role.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" id="edit-subscription-required"> Subscription required
+      </label>
+      <p class="muted modal-hint">Uncheck to waive subscription and grant unlimited access.</p>
+      <label class="checkbox-label">
+        <input type="checkbox" id="edit-is-active"> Active account
+      </label>
+      <p id="edit-error" class="error hidden"></p>
+      <button type="submit" class="btn primary">Save changes</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const usersById = {{ admin_users_json | safe }};
+
+function openModal(userId) {
+  const user = usersById[userId];
+  if (!user) return;
+  document.getElementById('edit-user-id').value = user.id;
+  document.getElementById('edit-email').textContent = user.email;
+  document.getElementById('edit-full-name').value = user.full_name;
+  document.getElementById('edit-is-active').checked = user.is_active;
+  document.getElementById('edit-role-id').value = user.role.id;
+  const subscriptionCheckbox = document.getElementById('edit-subscription-required');
+  subscriptionCheckbox.checked = user.subscription_required;
+  subscriptionCheckbox.disabled = user.id === 1;
+  document.getElementById('edit-error').classList.add('hidden');
+  document.getElementById('edit-modal').hidden = false;
+}
+
+function closeModal() {
+  document.getElementById('edit-modal').hidden = true;
+}
+
+document.getElementById('edit-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const userId = document.getElementById('edit-user-id').value;
+  const res = await fetch(`/api/admin/users/${userId}`, {
+    method: 'PATCH',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      full_name: document.getElementById('edit-full-name').value,
+      user_role_id: Number(document.getElementById('edit-role-id').value),
+      subscription_required: document.getElementById('edit-subscription-required').checked,
+      is_active: document.getElementById('edit-is-active').checked,
+    }),
+  });
+  const data = await res.json();
+  const err = document.getElementById('edit-error');
+  if (!res.ok) {
+    err.textContent = data.detail || 'Update failed';
+    err.classList.remove('hidden');
+    return;
+  }
+  location.reload();
+});
+</script>
+{% endblock %}

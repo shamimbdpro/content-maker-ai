@@ -1,0 +1,82 @@
+{% extends "app_shell.html" %}
+{% block title %}Translation — {{ brand_name }}{% endblock %}
+{% block page_title %}Translation{% endblock %}
+{% block page_subtitle %}<p class="page-lead">YouTube → Bangla with ElevenLabs Scribe JSON output.</p>{% endblock %}
+{% block content %}
+{% if not user %}
+<section class="auth-card">
+  <p><a href="/login">Login</a> or <a href="/register">Sign up</a> to use this tool.</p>
+</section>
+{% else %}
+<section class="card">
+  <form id="yt-form">
+    <label>YouTube URL
+      <input type="url" name="url" placeholder="https://www.youtube.com/watch?v=..." required>
+    </label>
+    <button class="btn primary" type="submit">Translate (1 credit)</button>
+  </form>
+  <p class="muted">Credits remaining: <strong id="credits-left">{{ subscription.credits_remaining }}</strong></p>
+  <p id="yt-error" class="error hidden"></p>
+</section>
+
+<section class="card hidden" id="result-card">
+  <h2 id="result-title"></h2>
+  <p class="muted" id="result-meta"></p>
+  <div class="tabs">
+    <button type="button" class="tab-btn active" data-tab="bangla">Bangla</button>
+    <button type="button" class="tab-btn" data-tab="original">Original</button>
+  </div>
+  <div id="tab-bangla" class="tab-panel"></div>
+  <div id="tab-original" class="tab-panel hidden"></div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="/static/scribe.js"></script>
+{% if user %}
+<script>
+document.getElementById('yt-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const url = new FormData(e.target).get('url');
+  const err = document.getElementById('yt-error');
+  err.classList.add('hidden');
+  const btn = e.target.querySelector('button');
+  btn.disabled = true;
+  btn.textContent = 'Processing…';
+
+  const res = await fetch('/api/ai/youtube-translate', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({url})
+  });
+  const data = await res.json();
+  btn.disabled = false;
+  btn.textContent = 'Translate (1 credit)';
+
+  if (!res.ok) {
+    err.textContent = data.detail || 'Request failed';
+    err.classList.remove('hidden');
+    return;
+  }
+
+  document.getElementById('result-card').classList.remove('hidden');
+  document.getElementById('result-title').textContent = data.title;
+  document.getElementById('result-meta').textContent =
+    `${data.source_language} · ${data.source_method}`;
+  document.getElementById('credits-left').textContent = data.subscription.credits_remaining;
+
+  renderScribeTranscript(document.getElementById('tab-bangla'), data.bangla, { filename: 'bangla_scribe.json' });
+  renderScribeTranscript(document.getElementById('tab-original'), data.original, { filename: 'original_scribe.json' });
+});
+
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-bangla').classList.toggle('hidden', btn.dataset.tab !== 'bangla');
+    document.getElementById('tab-original').classList.toggle('hidden', btn.dataset.tab !== 'original');
+  });
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "public_shell.html" %}
+{% block title %}Pricing — {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="section-head">
+  <h1>Choose your plan</h1>
+  <p class="lead">Monthly subscriptions with AI credits. Upgrade anytime. Renew automatically.</p>
+</section>
+
+<section class="grid three">
+  {% for plan in plans %}
+  <article class="card plan">
+    <h2>{{ plan.name }}</h2>
+    <p class="price">{{ plan.price_label }}</p>
+    <ul>
+      {% for feature in plan.features %}
+      <li>{{ feature }}</li>
+      {% endfor %}
+    </ul>
+    <a href="/register" class="btn primary full">Get started</a>
+  </article>
+  {% endfor %}
+</section>
+{% endblock %}

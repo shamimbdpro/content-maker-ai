@@ -1,0 +1,87 @@
+{% extends "app_shell.html" %}
+{% block title %}Admin — {{ brand_name }}{% endblock %}
+{% block page_title %}Admin{% endblock %}
+{% block page_subtitle %}<p class="page-lead">Manage users, subscriptions, and platform usage.</p>{% endblock %}
+{% block content %}
+<section class="grid three">
+  <article class="card stat">
+    <p class="label">Total users</p>
+    <h2>{{ overview.total_users }}</h2>
+  </article>
+  <article class="card stat">
+    <p class="label">Active users</p>
+    <h2>{{ overview.active_users }}</h2>
+    <p class="muted">{{ overview.inactive_users }} inactive</p>
+  </article>
+  <article class="card stat">
+    <p class="label">Credits used</p>
+    <h2>{{ overview.total_credits_used }}</h2>
+    <p class="muted">All time</p>
+  </article>
+</section>
+
+<section class="card">
+  <h2>Subscriptions by plan</h2>
+  <table class="table">
+    <thead><tr><th>Plan</th><th>Users</th></tr></thead>
+    <tbody>
+      {% for plan in overview.plans %}
+      <tr><td>{{ plan.plan_name }}</td><td>{{ plan.count }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <div class="row-between">
+    <h2>Recent signups</h2>
+    <a href="/admin/users" class="btn secondary">Manage users</a>
+  </div>
+  <table class="table">
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Plan</th><th>Joined</th></tr></thead>
+    <tbody>
+      {% for u in overview.recent_users %}
+      <tr{% if u.id == user.id %} class="row-current"{% endif %}>
+        <td>
+          {{ u.full_name }}
+          {% if u.id == user.id %}<span class="status-badge badge-you">you</span>{% endif %}
+        </td>
+        <td>{{ u.email }}</td>
+        <td>
+          <span class="status-badge {% if u.role.id == 1 %}badge-admin{% else %}badge-user{% endif %}">
+            {{ u.role.name }}
+          </span>
+        </td>
+        <td>{{ u.subscription.plan_name if u.subscription else '—' }}</td>
+        <td>{{ u.created_at[:10] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">No users yet</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <div class="row-between">
+    <h2>Recent platform usage</h2>
+    <a href="/admin/subscriptions" class="btn secondary">Manage subscriptions</a>
+  </div>
+  <table class="table">
+    <thead><tr><th>User</th><th>Feature</th><th>Credits</th><th>Detail</th><th>When</th></tr></thead>
+    <tbody>
+      {% for item in usage_history %}
+      <tr>
+        <td>{{ item.user_email or item.user_id }}</td>
+        <td>{{ item.feature }}</td>
+        <td>{{ item.credits }}</td>
+        <td>{{ item.detail or '—' }}</td>
+        <td>{{ item.created_at[:10] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">No usage yet</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

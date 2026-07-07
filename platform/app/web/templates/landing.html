@@ -1,0 +1,30 @@
+{% extends "public_shell.html" %}
+{% block title %}{{ brand_name }} — AI Content Platform{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="badge">{{ brand_domain }} · Subscription billing · Auto renewal</p>
+  <h1>AI tools for content creators</h1>
+  <p class="lead">
+    Sign up at {{ brand_domain }}, pick a plan, and use speech-to-text and translation tools with monthly credits.
+  </p>
+  <div class="actions">
+    <a href="/register" class="btn primary lg">Start free</a>
+    <a href="/pricing" class="btn secondary lg">View plans</a>
+  </div>
+</section>
+
+<section class="grid three">
+  <article class="card">
+    <h3>Speech to Text</h3>
+    <p>ElevenLabs Scribe-style transcription with word timestamps.</p>
+  </article>
+  <article class="card">
+    <h3>Translation</h3>
+    <p>YouTube → Bangla with JSON export.</p>
+  </article>
+  <article class="card">
+    <h3>Subscriptions</h3>
+    <p>Stripe billing, credits, and auto renewal.</p>
+  </article>
+</section>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block body_class %}app-body{% endblock %}
+{% block layout %}
+<div class="app-layout">
+  <aside class="app-sidebar">
+    <a href="/dashboard" class="sidebar-brand">
+      <span class="sidebar-logo">CM</span>
+      <span class="sidebar-brand-text">{{ brand_name }}</span>
+    </a>
+
+    {% if subscription %}
+    <div class="sidebar-credits">
+      <span class="sidebar-credits-label">Credits</span>
+      {% if subscription.is_unlimited %}
+      <span class="sidebar-credits-value">Unlimited</span>
+      <span class="sidebar-plan-badge">{{ subscription.plan_name }}</span>
+      {% else %}
+      <span class="sidebar-credits-value">{{ subscription.credits_remaining }} / {{ subscription.monthly_credits }}</span>
+      <span class="sidebar-plan-badge">{{ subscription.plan_name }}</span>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <nav class="sidebar-nav">
+      {% for section in menu %}
+      <div class="sidebar-section">
+        <p class="sidebar-section-title">{{ section.title }}</p>
+        {% for item in section.items %}
+        <a href="{{ item.href }}"
+           class="sidebar-link {% if active_page == item.id %}active{% endif %}">
+          <span class="sidebar-icon">{% include "icons/" ~ item.icon ~ ".svg" %}</span>
+          <span class="sidebar-link-text">
+            <span class="sidebar-link-label">{{ item.label }}</span>
+            {% if item.description %}
+            <span class="sidebar-link-desc">{{ item.description }}</span>
+            {% endif %}
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </nav>
+
+    <div class="sidebar-footer">
+      {% if user %}
+      <div class="sidebar-user">
+        <span class="sidebar-user-avatar">{{ user.full_name[0]|upper }}</span>
+        <div class="sidebar-user-info">
+          <span class="sidebar-user-name">{{ user.full_name }}</span>
+          <span class="sidebar-user-email">{{ user.email }}</span>
+          {% if user.user_role_id == 1 %}
+          <span class="admin-badge">System admin</span>
+          {% endif %}
+        </div>
+      </div>
+      <button type="button" class="sidebar-logout" onclick="logout()">Sign out</button>
+      {% else %}
+      <a href="/login" class="sidebar-link">Sign in</a>
+      {% endif %}
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <header class="app-topbar">
+      <div class="app-topbar-title">
+        <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+        {% block page_subtitle %}{% endblock %}
+      </div>
+      <div class="app-topbar-actions">{% block topbar_actions %}{% endblock %}</div>
+    </header>
+    <main class="app-content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "content-maker-ai"
+version = "0.1.0"
+description = "AI SaaS platform for content creators"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "yt-dlp>=2024.3.10",
+    "youtube-transcript-api>=0.6.2",
+    "faster-whisper>=1.0.0",
+    "deep-translator>=1.11.4",
+    "replicate>=1.0.0",
+    "httpx>=0.28.0",
+    "Pillow>=10.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["packages"]

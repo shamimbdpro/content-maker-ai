@@ -1,0 +1,83 @@
+{% extends "app_shell.html" %}
+{% block title %}Speech to Text — {{ brand_name }}{% endblock %}
+{% block page_title %}Speech to Text{% endblock %}
+{% block page_subtitle %}<p class="page-lead">Scribe — transcribe YouTube videos with word timestamps & JSON export.</p>{% endblock %}
+{% block content %}
+{% if not user %}
+<section class="auth-card">
+  <p><a href="/login">Login</a> or <a href="/register">Sign up</a> to use this tool.</p>
+</section>
+{% else %}
+<section class="card">
+  <form id="transcribe-form">
+    <label>YouTube URL
+      <input type="url" name="url" placeholder="https://www.youtube.com/watch?v=..." required>
+    </label>
+    <label>Speech language
+      <select name="language">
+        <option value="bn" selected>Bangla (বাংলা)</option>
+        <option value="auto">Auto detect (recommended if unsure)</option>
+        <option value="ml">Malayalam (മലയാളം)</option>
+        <option value="en">English</option>
+        <option value="hi">Hindi</option>
+      </select>
+    </label>
+    <p class="muted modal-hint">If Bangla output looks wrong, try Auto detect or Malayalam for Kerala/south India videos.</p>
+    <button class="btn primary" type="submit">Transcribe (1 credit)</button>
+  </form>
+  <p class="muted">Credits remaining: <strong id="credits-left">{{ subscription.credits_remaining }}</strong></p>
+  <p id="transcribe-error" class="error hidden"></p>
+</section>
+
+<section class="card hidden" id="result-card">
+  <h2 id="result-title"></h2>
+  <p class="muted" id="result-meta"></p>
+  <div id="scribe-output"></div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="/static/scribe.js"></script>
+{% if user %}
+<script>
+document.getElementById('transcribe-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  const url = form.get('url');
+  const language = form.get('language');
+  const err = document.getElementById('transcribe-error');
+  err.classList.add('hidden');
+  const btn = e.target.querySelector('button');
+  btn.disabled = true;
+  btn.textContent = 'Transcribing…';
+
+  const res = await fetch('/api/ai/transcribe', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({url, language})
+  });
+  const data = await res.json();
+  btn.disabled = false;
+  btn.textContent = 'Transcribe (1 credit)';
+
+  if (!res.ok) {
+    err.textContent = data.detail || 'Request failed';
+    err.classList.remove('hidden');
+    return;
+  }
+
+  document.getElementById('result-card').classList.remove('hidden');
+  document.getElementById('result-title').textContent = data.title;
+  document.getElementById('result-meta').textContent =
+    `${data.source_language} · ${data.source_method}`;
+  document.getElementById('credits-left').textContent = data.subscription.credits_remaining;
+
+  renderScribeTranscript(
+    document.getElementById('scribe-output'),
+    data.transcript,
+    { filename: 'transcript_scribe.json' }
+  );
+});
+</script>
+{% endif %}
+{% endblock %}

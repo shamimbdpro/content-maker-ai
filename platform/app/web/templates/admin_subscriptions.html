@@ -1,0 +1,118 @@
+{% extends "app_shell.html" %}
+{% block title %}Subscriptions — Admin — {{ brand_name }}{% endblock %}
+{% block page_title %}Subscriptions{% endblock %}
+{% block page_subtitle %}<p class="page-lead">Manage plans, billing status, and credit usage.</p>{% endblock %}
+{% block content %}
+<section class="card">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>User</th>
+        <th>Email</th>
+        <th>Plan</th>
+        <th>Status</th>
+        <th>Credits</th>
+        <th>Renews</th>
+        <th>Updated</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in admin_subscriptions %}
+      <tr{% if s.user_id == user.id %} class="row-current"{% endif %}>
+        <td>
+          {{ s.user_name }}
+          {% if s.user_id == user.id %}<span class="status-badge badge-you">you</span>{% endif %}
+        </td>
+        <td>{{ s.user_email }}</td>
+        <td>{{ s.plan_name }}</td>
+        <td><span class="status-badge badge-plan">{{ s.status }}</span></td>
+        <td>{{ s.credits_remaining }}/{{ s.monthly_credits }}</td>
+        <td>{% if s.current_period_end %}{{ s.current_period_end[:10] }}{% else %}—{% endif %}</td>
+        <td>{{ s.updated_at[:10] }}</td>
+        <td><button type="button" class="btn secondary btn-sm" onclick="openModal({{ s.user_id }})">Edit</button></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8">No subscriptions yet</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<div id="edit-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="row-between">
+      <h2>Edit subscription</h2>
+      <button type="button" class="btn ghost btn-sm" onclick="closeModal()">Close</button>
+    </div>
+    <p class="muted" id="edit-user-label"></p>
+    <form id="edit-form">
+      <input type="hidden" id="edit-user-id">
+      <label>Plan
+        <select id="edit-plan-id">
+          {% for plan in plans %}
+          <option value="{{ plan.id }}">{{ plan.name }} ({{ plan.monthly_credits }} credits/mo)</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Status
+        <select id="edit-status">
+          <option value="active">active</option>
+          <option value="trialing">trialing</option>
+          <option value="past_due">past_due</option>
+          <option value="canceled">canceled</option>
+        </select>
+      </label>
+      <label>Credits used this period
+        <input type="number" id="edit-credits-used" min="0" required>
+      </label>
+      <p id="edit-error" class="error hidden"></p>
+      <button type="submit" class="btn primary">Save changes</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const subsByUserId = {{ admin_subscriptions_json | safe }};
+
+function openModal(userId) {
+  const sub = subsByUserId[userId];
+  if (!sub) return;
+  document.getElementById('edit-user-id').value = sub.user_id;
+  document.getElementById('edit-user-label').textContent = `${sub.user_name} · ${sub.user_email}`;
+  document.getElementById('edit-plan-id').value = sub.plan_id;
+  document.getElementById('edit-status').value = sub.status;
+  document.getElementById('edit-credits-used').value = sub.credits_used;
+  document.getElementById('edit-error').classList.add('hidden');
+  document.getElementById('edit-modal').hidden = false;
+}
+
+function closeModal() {
+  document.getElementById('edit-modal').hidden = true;
+}
+
+document.getElementById('edit-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const userId = document.getElementById('edit-user-id').value;
+  const res = await fetch(`/api/admin/subscriptions/${userId}`, {
+    method: 'PATCH',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      plan_id: document.getElementById('edit-plan-id').value,
+      status: document.getElementById('edit-status').value,
+      credits_used: Number(document.getElementById('edit-credits-used').value),
+    }),
+  });
+  const data = await res.json();
+  const err = document.getElementById('edit-error');
+  if (!res.ok) {
+    err.textContent = data.detail || 'Update failed';
+    err.classList.remove('hidden');
+    return;
+  }
+  location.reload();
+});
+</script>
+{% endblock %}

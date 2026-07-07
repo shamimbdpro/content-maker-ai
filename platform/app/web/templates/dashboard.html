@@ -1,0 +1,99 @@
+{% extends "app_shell.html" %}
+{% block title %}Home — {{ brand_name }}{% endblock %}
+{% block page_title %}Home{% endblock %}
+{% block page_subtitle %}<p class="page-lead">Welcome back, {{ user.full_name if user else 'Guest' }}.</p>{% endblock %}
+{% block topbar_actions %}
+{% if user and not subscription.is_unlimited %}
+<button class="btn secondary" onclick="openPortal()">Manage billing</button>
+{% endif %}
+{% endblock %}
+{% block content %}
+{% if not user %}
+<section class="auth-card">
+  <h1>Login required</h1>
+  <p><a href="/login">Login</a> to view your dashboard.</p>
+</section>
+{% else %}
+<section class="grid three">
+  <article class="card stat">
+    <p class="label">Current plan</p>
+    <h2>{{ subscription.plan_name }}</h2>
+    <p class="muted">{{ subscription.status|capitalize }}</p>
+  </article>
+  <article class="card stat">
+    <p class="label">Credits left</p>
+    {% if subscription.is_unlimited %}
+    <h2>Unlimited</h2>
+    <p class="muted">No subscription required</p>
+    {% else %}
+    <h2>{{ subscription.credits_remaining }} / {{ subscription.monthly_credits }}</h2>
+    <p class="muted">Resets each billing period</p>
+    {% endif %}
+  </article>
+  <article class="card stat">
+    <p class="label">Renews on</p>
+    {% if subscription.is_unlimited %}
+    <h2>—</h2>
+    <p class="muted">System owner account</p>
+    {% else %}
+    <h2>{% if subscription.current_period_end %}{{ subscription.current_period_end.strftime('%Y-%m-%d') }}{% else %}—{% endif %}</h2>
+    <p class="muted">{% if subscription.cancel_at_period_end %}Cancels at period end{% else %}Auto renewal{% endif %}</p>
+    {% endif %}
+  </article>
+</section>
+
+<section class="card">
+  <h2>AI Products</h2>
+  <div class="module-grid">
+    {% for section in menu %}
+      {% if section.title == "AI Products" %}
+        {% for item in section.items %}
+        <a href="{{ item.href }}" class="module-card">
+          <span class="module-icon">{% include "icons/" ~ item.icon ~ ".svg" %}</span>
+          <span class="module-label">{{ item.label }}</span>
+          <span class="module-desc">{{ item.description }}</span>
+        </a>
+        {% endfor %}
+      {% endif %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>Recent usage</h2>
+  <div id="usage-table">Loading…</div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if user %}
+<script>
+async function openPortal() {
+  const res = await fetch('/api/billing/portal', {method: 'POST'});
+  const data = await res.json();
+  if (data.portal_url) location.href = data.portal_url;
+  else alert(data.message || 'Billing portal unavailable in demo mode. Use Subscription page.');
+}
+
+async function loadUsage() {
+  const res = await fetch('/api/ai/usage');
+  if (!res.ok) return;
+  const data = await res.json();
+  const rows = data.history.map(item => `
+    <tr>
+      <td>${item.feature}</td>
+      <td>${item.credits}</td>
+      <td>${item.detail || '—'}</td>
+      <td>${new Date(item.created_at).toLocaleString()}</td>
+    </tr>
+  `).join('');
+  document.getElementById('usage-table').innerHTML = `
+    <table class="table">
+      <thead><tr><th>Feature</th><th>Credits</th><th>Detail</th><th>When</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="4">No usage yet</td></tr>'}</tbody>
+    </table>`;
+}
+loadUsage();
+</script>
+{% endif %}
+{% endblock %}
